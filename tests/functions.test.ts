@@ -7,6 +7,7 @@ import { within } from '../src/modules/checker';
 import type { FnLevel, FnProblem } from '../src/functions/exercises/types';
 import { FN_MODULES } from '../src/functions/data';
 import { defaultFnState, importState } from '../src/services/storage';
+import { lessonForSkill } from '../src/functions/pages/EvalPage';
 
 describe('calculadora con variable x', () => {
   it('compila y evalúa expresiones en x', () => {
@@ -163,6 +164,18 @@ describe('almacenamiento: migración a la unidad de funciones', () => {
     expect(st.functions.evals[0].correct).toBe(3);
     expect(st.functions.errors.Signo).toBe(0);
     expect(st.functions.last).toBeNull();
+  });
+});
+
+describe('recomendación de repaso tras una evaluación', () => {
+  it('apunta a la lección donde se practica el ejercicio fallado', () => {
+    expect(lessonForSkill('historia', 'f2')?.id).toBe('f2.l4');
+    expect(lessonForSkill('contexto', 'f2')?.id).toBe('f2.l4');
+    expect(lessonForSkill('imagenGraf', 'f2')?.id).toBe('f2.l3');
+    // una habilidad compartida entre módulos se recomienda dentro del módulo evaluado
+    expect(lessonForSkill('signoPend', 'f4')?.id).toBe('f4.l3');
+    expect(lessonForSkill('signoPend', 'f3')?.id).toBe('f3.l2');
+    expect(lessonForSkill('cuadGraf', 'final')?.id).toBe('f5.l2');
   });
 });
 

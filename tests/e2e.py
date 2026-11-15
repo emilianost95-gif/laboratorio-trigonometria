@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 URL = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:4173/index.html'
 SHOTS = sys.argv[2] if len(sys.argv) > 2 else 'shots'
 os.makedirs(SHOTS, exist_ok=True)
-ROUTES = ['inicio'] + [f'm{i}' for i in range(18)] + ['lab', 'desafios', 'cuaderno', 'calculadora', 'progreso']
+ROUTES = ['inicio'] + [f'm{i}' for i in range(21)] + ['lab', 'desafios', 'cuaderno', 'calculadora', 'progreso'] + ['funciones', 'funciones/graficador', 'funciones/progreso', 'funciones/final'] + [f'funciones/f{m}' for m in range(1, 6)] + [f'funciones/f{m}/evaluacion' for m in range(1, 6)] + [f'funciones/f{m}.l{l}' for m, n in [(1, 2), (2, 4), (3, 3), (4, 3), (5, 4)] for l in range(1, n + 1)]
 results = []
 
 def check(name, cond, detail=''):

@@ -4,7 +4,7 @@ import type { FnEvalItem, FnEvalResult } from '../../services/storage';
 import { Badge, Button, Callout, Panel } from '../../components/ui';
 import { RichText } from '../../components/Tex';
 import { celebrate } from '../../utils/celebrate';
-import { generateFn, SKILLS } from '../exercises';
+import { generateFn } from '../exercises';
 import { FN_TOPICS, type FnCheck, type FnLevel, type FnProblem, type FnTopic } from '../exercises/types';
 import { evalUnlocked, finalUnlocked, FN_EVAL_SIZE, FN_FINAL_SIZE, FN_MODULES, FN_PASS, type FnLessonMeta } from '../data';
 import { ExerciseCard } from '../components/ExerciseCard';
@@ -12,15 +12,14 @@ import { ExerciseCard } from '../components/ExerciseCard';
 const shuffle = <T,>(xs: T[]) => { const a = [...xs]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
-/** Lección donde se enseña cada tema (para recomendar qué repasar). */
-const TOPIC_LESSON: Partial<Record<FnTopic, FnLessonMeta>> = (() => {
-  const out: Partial<Record<FnTopic, FnLessonMeta>> = {};
-  for (const m of FN_MODULES) for (const l of m.lessons) for (const s of l.skills) for (const lv of [1, 2, 3] as FnLevel[]) {
-    const t = SKILLS[s](lv).topic;
-    if (!out[t]) out[t] = l;
-  }
-  return out;
-})();
+/**
+ * Lección donde se practica la habilidad de un ejercicio (para recomendar qué repasar).
+ * Si la habilidad aparece en varias lecciones, se prefiere la del módulo evaluado.
+ */
+export function lessonForSkill(skill: string, scope: string): FnLessonMeta | undefined {
+  const all = FN_MODULES.flatMap((m) => m.lessons.map((l) => ({ m, l }))).filter(({ l }) => l.skills.includes(skill));
+  return (all.find(({ m }) => m.id === scope) ?? all[0])?.l;
+}
 
 /** Arma la prueba: reparte las preguntas entre todas las habilidades, con dificultad creciente. */
 function buildExam(scope: string): FnProblem[] {
@@ -125,7 +124,7 @@ export function EvalPage({ scope, go }: { scope: string; go: (r: string) => void
     const mastered = topics.filter(([, t]) => t.correct === t.attempts);
     const reinforce = topics.filter(([, t]) => t.correct / t.attempts < 0.5);
     const partial = topics.filter(([, t]) => t.correct < t.attempts && t.correct / t.attempts >= 0.5);
-    const lessonsToReview = [...new Map(reinforce.concat(partial).map(([t]) => [TOPIC_LESSON[t]?.id, TOPIC_LESSON[t]])).values()].filter(Boolean) as FnLessonMeta[];
+    const lessonsToReview = [...new Map(answers.filter((a) => !a.r.correct).map((a) => lessonForSkill(a.p.skill, scope)).filter((l): l is FnLessonMeta => !!l).map((l) => [l.id, l])).values()];
     const idx = FN_MODULES.findIndex((m) => m.id === scope);
     const nextMod = FN_MODULES[idx + 1];
     return (

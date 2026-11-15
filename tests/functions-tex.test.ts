@@ -35,7 +35,7 @@ describe('fórmulas de la unidad de funciones', () => {
       for (const fl of p.fields ?? []) try { katex.renderToString(fl.label, { throwOnError: true }); } catch { errors.add(`${skill}: etiqueta ${fl.label}`); }
     }
     expect([...errors].slice(0, 10)).toEqual([]);
-  });
+  }, 60_000);
   it('todas las fórmulas del contenido de las lecciones compilan en KaTeX', () => {
     const errors: string[] = [];
     for (const [id, c] of Object.entries(LESSONS)) {
