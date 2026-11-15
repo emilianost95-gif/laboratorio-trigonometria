@@ -27,7 +27,8 @@ function renderInline(text: string, keyBase: string): ReactNode[] {
 export const RichText = memo(function RichText({ text, className = '' }: { text: string; className?: string }) {
   const nodes = useMemo(() => {
     const out: ReactNode[] = [];
-    const re = /\$\$([^$]+)\$\$|\$([^$]+)\$/g;
+    // Dentro de una fórmula, «\$» es un signo peso literal (no cierra la fórmula).
+    const re = /\$\$((?:\\\$|[^$])+)\$\$|\$((?:\\\$|[^$])+)\$/g;
     let last = 0;
     let m: RegExpExecArray | null;
     let k = 0;

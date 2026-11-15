@@ -7,7 +7,7 @@
  */
 
 export const STORAGE_KEY = 'labtrig:state';
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export type ThemePref = 'system' | 'light' | 'dark';
 export type NoteKind = 'nota' | 'resultado' | 'formula' | 'ejercicio' | 'descubrimiento';
@@ -38,6 +38,23 @@ export interface ModuleProgress { visited: boolean; practiceCorrect: number; com
 
 export interface HistoryItem { id: string; category: string; level: number; title: string; correct: boolean; firstTry: boolean; date: number }
 
+// ---------- Unidad de funciones ----------
+export type FnStage = 'teoria' | 'ejemplo' | 'interaccion' | 'practica';
+export interface FnLessonProgress { stages: Partial<Record<FnStage, boolean>>; correct: number; attempts: number; completed: boolean; missions: number }
+export interface FnEvalItem { title: string; topic: string; correct: boolean; given: string; expected: string; error?: string }
+export interface FnEvalResult { id: string; scope: string; date: number; total: number; correct: number; byTopic: Record<string, Tally>; items: FnEvalItem[] }
+export interface FnHistoryItem { id: string; lesson: string; topic: string; title: string; correct: boolean; firstTry: boolean; error?: string; date: number }
+export interface FnState {
+  lessons: Record<string, FnLessonProgress>;
+  evals: FnEvalResult[];
+  topics: Record<string, Tally>;
+  /** Cuántas veces apareció cada tipo de error diagnosticado (para detectar dificultades). */
+  errors: Record<string, number>;
+  history: FnHistoryItem[];
+  last: { route: string; title: string; date: number } | null;
+}
+export const defaultFnState = (): FnState => ({ lessons: {}, evals: [], topics: {}, errors: {}, history: [], last: null });
+
 export interface AppState {
   version: number;
   settings: { theme: ThemePref; angleMode: 'DEG' | 'RAD'; freeMode: boolean; showTips: boolean };
@@ -49,6 +66,7 @@ export interface AppState {
   history: HistoryItem[];
   notes: Note[];
   calcHistory: { expr: string; result: string; mode: 'DEG' | 'RAD' }[];
+  functions: FnState;
 }
 
 export function defaultState(): AppState {
@@ -63,6 +81,7 @@ export function defaultState(): AppState {
     history: [],
     notes: [],
     calcHistory: [],
+    functions: defaultFnState(),
   };
 }
 
@@ -88,6 +107,10 @@ function migrate(raw: Record<string, unknown>): Record<string, unknown> {
     // v0 (inexistente) → v1: nada que transformar, solo marcar versión
     raw.version = 1;
   }
+  if ((raw.version as number) < 2) {
+    // v1 → v2: aparece la unidad de funciones (la fusión con los valores por defecto la crea vacía)
+    raw.version = 2;
+  }
   return raw;
 }
 
@@ -105,6 +128,40 @@ function tallies(v: unknown): Record<string, Tally> {
     out[k] = { attempts, correct: Math.min(attempts, count(t.correct)) };
   }
   return out;
+}
+
+const STAGES: FnStage[] = ['teoria', 'ejemplo', 'interaccion', 'practica'];
+function sanitizeFn(v: unknown): FnState {
+  if (!isObj(v)) return defaultFnState();
+  const lessons: FnState['lessons'] = {};
+  if (isObj(v.lessons)) for (const [k, l] of Object.entries(v.lessons)) {
+    if (!isObj(l)) continue;
+    const stages: FnLessonProgress['stages'] = {};
+    if (isObj(l.stages)) for (const st of STAGES) if (l.stages[st]) stages[st] = true;
+    const attempts = count(l.attempts);
+    lessons[k.slice(0, 16)] = { stages, attempts, correct: Math.min(attempts, count(l.correct)), completed: !!l.completed, missions: count(l.missions) };
+  }
+  const errors: Record<string, number> = {};
+  if (isObj(v.errors)) for (const [k, n] of Object.entries(v.errors)) errors[k.slice(0, 60)] = count(n);
+  const last = isObj(v.last) && typeof v.last.route === 'string' ? { route: str(v.last.route, 40), title: str(v.last.title, 120), date: num(v.last.date) } : null;
+  return {
+    lessons,
+    topics: tallies(v.topics),
+    errors,
+    last,
+    evals: (Array.isArray(v.evals) ? v.evals : []).filter(isObj).slice(-40).map((e) => ({
+      id: str(e.id, 24) || Math.random().toString(36).slice(2), scope: str(e.scope, 16), date: num(e.date),
+      total: count(e.total), correct: Math.min(count(e.total), count(e.correct)), byTopic: tallies(e.byTopic),
+      items: (Array.isArray(e.items) ? e.items : []).filter(isObj).slice(0, 40).map((it) => ({
+        title: str(it.title, 200), topic: str(it.topic, 24), correct: !!it.correct, given: str(it.given, 80), expected: str(it.expected, 200),
+        error: typeof it.error === 'string' ? it.error.slice(0, 60) : undefined,
+      })),
+    })),
+    history: (Array.isArray(v.history) ? v.history : []).filter(isObj).slice(-150).map((h) => ({
+      id: str(h.id, 24) || Math.random().toString(36).slice(2), lesson: str(h.lesson, 16), topic: str(h.topic, 24), title: str(h.title, 200),
+      correct: !!h.correct, firstTry: !!h.firstTry, error: typeof h.error === 'string' ? h.error.slice(0, 60) : undefined, date: num(h.date),
+    })),
+  };
 }
 
 /**
@@ -153,6 +210,7 @@ export function sanitize(st: AppState): AppState {
       created: num(n.created), updated: num(n.updated), pinned: !!n.pinned,
     })),
     calcHistory: (st.calcHistory as unknown[]).filter(isObj).slice(-30).map((c) => ({ expr: str(c.expr, 200), result: str(c.result, 60), mode: c.mode === 'RAD' ? 'RAD' as const : 'DEG' as const })),
+    functions: sanitizeFn(st.functions),
   };
 }
 
@@ -190,7 +248,7 @@ export function saveState(state: AppState): boolean {
   const txt = JSON.stringify(state);
   if (safeSet(STORAGE_KEY, txt)) return true;
   // Cuota llena: recortar lo prescindible y reintentar
-  const slim: AppState = { ...state, history: state.history.slice(-20), calcHistory: state.calcHistory.slice(-10) };
+  const slim: AppState = { ...state, history: state.history.slice(-20), calcHistory: state.calcHistory.slice(-10), functions: { ...state.functions, history: state.functions.history.slice(-40), evals: state.functions.evals.slice(-10) } };
   return safeSet(STORAGE_KEY, JSON.stringify(slim));
 }
 

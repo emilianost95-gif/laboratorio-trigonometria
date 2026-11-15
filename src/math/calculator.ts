@@ -37,7 +37,7 @@ function normalize(src: string): string {
     .replace(/(\d),(\d)/g, '$1.$2'); // coma decimal → punto
 }
 
-function tokenize(src: string): Tok[] {
+function tokenize(src: string, vars: readonly string[] = []): Tok[] {
   const s = normalize(src);
   const out: Tok[] = [];
   let i = 0;
@@ -69,7 +69,7 @@ function tokenize(src: string): Tok[] {
       let word = s.slice(i, j).toLowerCase();
       word = ALIASES[word] ?? word;
       // "sin30" sin paréntesis o "pie" → separar identificadores conocidos pegados
-      out.push(...splitWord(word));
+      out.push(...splitWord(word, vars));
       i = j;
       continue;
     }
@@ -81,8 +81,8 @@ function tokenize(src: string): Tok[] {
   return out;
 }
 
-function splitWord(word: string): Tok[] {
-  const known = [...FUNCS, 'ans', 'π', 'e'].sort((a, b) => b.length - a.length);
+function splitWord(word: string, vars: readonly string[] = []): Tok[] {
+  const known = [...FUNCS, 'ans', 'π', 'e', ...vars].sort((a, b) => b.length - a.length);
   const res: Tok[] = [];
   let rest = word;
   while (rest.length) {
@@ -96,10 +96,13 @@ function splitWord(word: string): Tok[] {
   return res;
 }
 
-export interface EvalOptions { mode: AngleMode; ans?: number }
+export interface EvalOptions { mode: AngleMode; ans?: number; vars?: Record<string, number> }
 
 export function evaluate(src: string, opts: EvalOptions = { mode: 'DEG' }): number {
-  const toks = tokenize(src);
+  return evalTokens(tokenize(src, Object.keys(opts.vars ?? {})), opts);
+}
+
+function evalTokens(toks: Tok[], opts: EvalOptions): number {
   if (toks.length === 0) throw new CalcError('Expresión vacía');
   let p = 0;
   const peek = () => toks[p];
@@ -186,6 +189,7 @@ export function evaluate(src: string, opts: EvalOptions = { mode: 'DEG' }): numb
       if (t.v === 'π') return Math.PI;
       if (t.v === 'e') return Math.E;
       if (t.v === 'ans') return opts.ans ?? 0;
+      if (opts.vars && t.v in opts.vars) return opts.vars[t.v];
       const x = arg();
       switch (t.v) {
         case 'sin': return trig('sin', x);
@@ -247,4 +251,24 @@ export function tryEvaluate(src: string, mode: AngleMode = 'DEG'): number | null
   } catch {
     return null;
   }
+}
+
+/**
+ * Compila una expresión en x (por ejemplo «2x + 1», «x^2 − 3», «sen(x)») una sola vez
+ * y devuelve una función rápida para graficar. Los puntos donde no está definida devuelven NaN.
+ * Acepta un prefijo «y =» o «f(x) =». Lanza CalcError si la expresión está mal escrita.
+ */
+export function compile(src: string, mode: AngleMode = 'RAD'): (x: number) => number {
+  const body = src.replace(/^\s*(y|f\s*\(\s*x\s*\))\s*=/i, '');
+  const toks = tokenize(body, ['x']);
+  // Validación: debe evaluarse en algún punto de prueba (o fallar solo por dominio, no por sintaxis)
+  let syntaxOk = false;
+  let lastErr: unknown = null;
+  for (const probe of [0.7317, 1.4142, -2.2361, 3.1416, 10.5]) {
+    try { evalTokens(toks, { mode, vars: { x: probe } }); syntaxOk = true; break; } catch (e) { lastErr = e; }
+  }
+  if (!syntaxOk && lastErr instanceof CalcError && /mal formada|incompleta|paréntesis|desconocida|vacía|reconocido|mal escrito/.test(lastErr.message)) throw lastErr;
+  return (x: number) => {
+    try { return evalTokens(toks, { mode, vars: { x } }); } catch { return NaN; }
+  };
 }

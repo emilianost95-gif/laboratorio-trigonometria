@@ -5,7 +5,7 @@
 ![Vite](https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?logo=tailwindcss&logoColor=white)
 ![KaTeX](https://img.shields.io/badge/KaTeX-fórmulas-329894)
-![Tests](https://img.shields.io/badge/tests-24_unitarios-success)
+![Tests](https://img.shields.io/badge/tests-85_unitarios-success)
 
 ![Laboratorio de Matemáticas](assets/cover.png)
 
@@ -26,6 +26,17 @@ Laboratorio interactivo para aprender trigonometría **desde cero**: del plano c
 - Modo claro/oscuro, responsive (celular, tablet, notebook), accesible con teclado.
 - Movimiento con intención: transiciones solo con `transform`/`opacity`, curvas propias, animaciones independientes de los Hz del monitor y respeto de `prefers-reduced-motion`.
 - Todo se guarda en el navegador (localStorage versionado y tolerante a datos corruptos).
+
+### 🆕 Unidad de funciones (`#funciones`)
+
+- **5 módulos, 16 lecciones**: plano cartesiano, introducción a las funciones (notación f(x), tablas, dominio, codominio e imagen, interpretación de gráficas), función lineal, función afín y función cuadrática.
+- Cada lección en **4 etapas**: teoría (con preguntas de comprobación), ejemplo resuelto paso a paso, laboratorio interactivo con **misiones** que se verifican en vivo, y práctica.
+- **Graficador propio**: zoom (rueda, pellizco, botones o teclado), desplazamiento, cuadrícula adaptable, escalas independientes en X e Y, coordenadas bajo el cursor, punto que recorre la curva y **tabla de valores sincronizada**.
+- **40 generadores de ejercicios** en 3 niveles con práctica adaptativa: opción múltiple, respuesta numérica, tablas para completar, varias casillas, lectura de gráficos y **ubicar un punto tocando el plano**.
+- Pistas progresivas; ante un error se **identifica y explica** (orden invertido, signo del cuadrado, −b/2a, cortes intercambiados…), el procedimiento correcto se habilita después de intentarlo y se propone un **ejercicio similar**.
+- **Evaluaciones** por módulo (8 preguntas, aprobación 70 % para desbloquear el siguiente) y final (15): aciertos, errores, porcentaje, temas dominados, temas por reforzar, lecciones recomendadas y revisión explicada.
+- **Progreso**: lecciones completadas, resultados de evaluaciones, historial, dificultades frecuentes y «continuar desde la última lección».
+- Graficador libre con hasta 5 funciones escritas a mano.
 
 ## 🛠️ Stack
 
@@ -72,9 +83,16 @@ src/
   components/      ui, Tex (KaTeX), ProblemCard, Practice, TeacherMode, Calculator, Layout
   pages/           Home, ModulePage, Diagnostic, FreeLab, Challenges, Notebook, Progress
   data/            módulos, contenido del modo profesor, diagnóstico
-  services/        storage (localStorage versionado + respaldo)
+  services/        storage (localStorage versionado + respaldo; esquema v2 con la unidad de funciones)
   store/           estado global, progreso, niveles, desbloqueo
-tests/             math.test.ts (unitarias) · e2e.py (Playwright)
+  functions/       unidad de funciones (se carga aparte):
+    math.ts          análisis de rectas y parábolas, formato TeX, muestreo de curvas
+    graph/           GraphCanvas (zoom/desplazamiento), PlotFn, CurvePoint, ValueTable
+    exercises/       generadores por habilidad, tipos y corrector con diagnóstico
+    labs/            laboratorios (explorador de funciones, plano, máquina, dominio, historias)
+    lessons/         contenido de las 16 lecciones · data.ts: módulos, metas y desbloqueo
+    pages/           inicio de la unidad, lección, evaluación, graficador, progreso
+tests/             math.test.ts · functions.test.ts · functions-tex.test.ts · richtext.test.ts · e2e.py
 docs/              build autocontenido para GitHub Pages
 ```
 

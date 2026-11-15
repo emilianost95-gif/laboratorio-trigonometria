@@ -13,7 +13,7 @@ const acute = (a = 20, b = 70) => { let t = 45; while (t === 45) t = rnd(a, b); 
 
 const TRIPLES: [number, number, number][] = [[3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25], [6, 8, 10], [9, 12, 15], [20, 21, 29], [12, 16, 20]];
 
-function shuffleChoices(correct: string, wrong: string[], explain: string[] = []) {
+export function shuffleChoices(correct: string, wrong: string[], explain: string[] = []) {
   const items = [{ t: correct, ok: true, e: '' }, ...wrong.map((t, i) => ({ t, ok: false, e: explain[i] ?? '' }))];
   for (let i = items.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -25,7 +25,7 @@ function shuffleChoices(correct: string, wrong: string[], explain: string[] = []
 }
 
 /** Quita errores "esperables" que coinciden con la respuesta correcta o entre sí. */
-function cleanMistakes(answer: number, ms: Mistake[]): Mistake[] {
+export function cleanMistakes(answer: number, ms: Mistake[]): Mistake[] {
   const out: Mistake[] = [];
   for (const m of ms) {
     if (!Number.isFinite(m.value)) continue;

@@ -7,8 +7,10 @@ interface PlaneCtx {
   view: View;
   W: number;
   H: number;
-  /** píxeles de viewBox por unidad del mundo */
+  /** píxeles de viewBox por unidad del mundo (eje X) */
   k: number;
+  /** píxeles de viewBox por unidad del mundo en el eje Y (igual a k salvo que se pida otra proporción) */
+  ky: number;
   sx: (x: number) => number;
   sy: (y: number) => number;
   /** convierte píxeles de PANTALLA a unidades de viewBox (texto y trazos de tamaño constante) */
@@ -44,13 +46,17 @@ export interface PlaneProps {
   xTickStep?: number;
   yTickStep?: number;
   quadrantLabels?: boolean;
+  /** Alto/ancho del dibujo. Si se indica, cada eje tiene su propia escala (útil para funciones con rangos muy distintos). */
+  aspect?: number;
+  /** Paso de la cuadrícula horizontal (por defecto, el mismo que la vertical). */
+  gridStepY?: number;
 }
 
 /**
  * Plano cartesiano en SVG con escala igual en X e Y.
  * Todo lo dibujado dentro usa coordenadas del mundo a través de usePlane().
  */
-export function Plane({ view, W = 640, grid = true, gridStep = 1, axes = true, ticks = true, cursor = false, onPlaneClick, children, ariaLabel, className = '', maxHeight, tickFormat = fmtTick, yTickFormat, xTickStep, yTickStep, quadrantLabels = false }: PlaneProps) {
+export function Plane({ view, W = 640, grid = true, gridStep = 1, axes = true, ticks = true, cursor = false, onPlaneClick, children, ariaLabel, className = '', maxHeight, tickFormat = fmtTick, yTickFormat, xTickStep, yTickStep, quadrantLabels = false, aspect, gridStepY }: PlaneProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [rendered, setRendered] = useState(W);
   const [hover, setHover] = useState<Pt | null>(null);
@@ -61,23 +67,24 @@ export function Plane({ view, W = 640, grid = true, gridStep = 1, axes = true, t
     // Escala real de dibujo: con maxHeight el SVG puede quedar limitado por el alto (preserveAspectRatio)
     const update = () => {
       const r = el.getBoundingClientRect();
-      const ratio = (view.ymax - view.ymin) / (view.xmax - view.xmin);
+      const ratio = aspect ?? (view.ymax - view.ymin) / (view.xmax - view.xmin);
       setRendered(Math.min(r.width || W, r.height ? r.height / ratio : Infinity));
     };
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [W, view.xmin, view.xmax, view.ymin, view.ymax]);
+  }, [W, aspect, view.xmin, view.xmax, view.ymin, view.ymax]);
 
   const ctx = useMemo<PlaneCtx>(() => {
     const k = W / (view.xmax - view.xmin);
-    const H = (view.ymax - view.ymin) * k;
+    const H = aspect ? W * aspect : (view.ymax - view.ymin) * k;
+    const ky = H / (view.ymax - view.ymin);
     const u = W / Math.max(120, rendered);
     return {
-      view, W, H, k,
+      view, W, H, k, ky,
       sx: (x) => (x - view.xmin) * k,
-      sy: (y) => H - (y - view.ymin) * k,
+      sy: (y) => H - (y - view.ymin) * ky,
       px: (n) => n * u,
       toWorld: (cx, cy) => {
         const svg = svgRef.current;
@@ -87,20 +94,21 @@ export function Plane({ view, W = 640, grid = true, gridStep = 1, axes = true, t
         const m = svg.getScreenCTM();
         if (!m) return { x: 0, y: 0 };
         const p = pt.matrixTransform(m.inverse());
-        return { x: view.xmin + p.x / k, y: view.ymin + (H - p.y) / k };
+        return { x: view.xmin + p.x / k, y: view.ymin + (H - p.y) / ky };
       },
     };
-  }, [view, W, rendered]);
+  }, [view, W, rendered, aspect]);
 
-  const { sx, sy, H, k, px } = ctx;
+  const { sx, sy, H, k, ky, px } = ctx;
+  const gStepY = gridStepY ?? gridStep;
 
   // Paso de etiquetas para que no se amontonen (≥ 30 px de pantalla)
-  const autoStep = useCallback((s?: number) => {
+  const autoStep = useCallback((s: number | undefined, scale: number, g: number) => {
     if (s) return s;
-    for (const c of [0.5, 1, 2, 5, 10, 20, 50]) if ((c * k) / px(1) >= 30 && c >= gridStep) return c;
+    for (const c of [0.5, 1, 2, 5, 10, 20, 50]) if ((c * scale) / px(1) >= 30 && c >= g) return c;
     return 100;
-  }, [k, px, gridStep]);
-  const xs = autoStep(xTickStep), ys = autoStep(yTickStep);
+  }, [px]);
+  const xs = autoStep(xTickStep, k, gridStep), ys = autoStep(yTickStep, ky, gStepY);
 
   const gridLines: ReactNode[] = [];
   if (grid) {
@@ -109,8 +117,8 @@ export function Plane({ view, W = 640, grid = true, gridStep = 1, axes = true, t
       const major = Math.abs(x / xs - Math.round(x / xs)) < 1e-6;
       gridLines.push(<line key={`gx${x}`} x1={sx(x)} x2={sx(x)} y1={0} y2={H} stroke="rgb(var(--ink))" strokeOpacity={major ? 0.11 : 0.05} strokeWidth={px(1)} />);
     }
-    const gy0 = Math.ceil(view.ymin / gridStep) * gridStep;
-    for (let y = gy0; y <= view.ymax + 1e-9; y += gridStep) {
+    const gy0 = Math.ceil(view.ymin / gStepY) * gStepY;
+    for (let y = gy0; y <= view.ymax + 1e-9; y += gStepY) {
       const major = Math.abs(y / ys - Math.round(y / ys)) < 1e-6;
       gridLines.push(<line key={`gy${y}`} y1={sy(y)} y2={sy(y)} x1={0} x2={W} stroke="rgb(var(--ink))" strokeOpacity={major ? 0.11 : 0.05} strokeWidth={px(1)} />);
     }

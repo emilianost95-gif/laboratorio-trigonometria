@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { MODULES } from '../data/modules';
 import { isUnlocked, levelInfo, useStore } from '../store/store';
 import type { ThemePref } from '../services/storage';
+import { evalPassed, FN_MODULES, moduleUnlocked } from '../functions/data';
 
 const NAV_EXTRA = [
   { id: 'lab', label: 'Laboratorio libre', glyph: '⌬' },
@@ -67,6 +68,15 @@ export function Layout({ route, go, children }: { route: string; go: (r: string)
           })}
         </div>
       </div>
+      <div className="eyebrow mb-1 mt-3 px-2">Unidad: Funciones</div>
+      <NavItem id="funciones" label="Inicio de la unidad" glyph="f(x)" active={route === 'funciones'} go={go} />
+      {FN_MODULES.map((m) => (
+        <NavItem key={m.id} id={`funciones/${m.id}`} label={`${m.n}. ${m.title}`} glyph={m.glyph} go={go}
+          active={route === `funciones/${m.id}` || route.startsWith(`funciones/${m.id}.`) || route.startsWith(`funciones/${m.id}/`)}
+          status={evalPassed(state, m.id) ? 'done' : moduleUnlocked(state, m.id) ? 'open' : 'locked'} />
+      ))}
+      <NavItem id="funciones/graficador" label="Graficador" glyph="∿" active={route === 'funciones/graficador'} go={go} />
+      <NavItem id="funciones/progreso" label="Progreso en funciones" glyph="▤" active={route === 'funciones/progreso'} go={go} />
       <div className="eyebrow mb-1 mt-3 px-2">Herramientas</div>
       {NAV_EXTRA.map((n) => <NavItem key={n.id} id={n.id} label={n.label} glyph={n.glyph} active={route === n.id} go={go} />)}
     </nav>
@@ -89,7 +99,7 @@ export function Layout({ route, go, children }: { route: string; go: (r: string)
             </svg>
             <div className="min-w-0 leading-tight">
               <div className="truncate font-display text-[15px] font-semibold">Laboratorio de Matemáticas</div>
-              <div className="eyebrow hidden truncate sm:block">Camino a la trigonometría</div>
+              <div className="eyebrow hidden truncate sm:block">{route.startsWith('funciones') ? 'Unidad de funciones' : 'Camino a la trigonometría'}</div>
             </div>
           </a>
           <div className="ml-auto flex items-center gap-2">

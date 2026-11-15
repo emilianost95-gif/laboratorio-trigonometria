@@ -7,6 +7,7 @@ import { fmt } from '../math/core';
 import { cosDeg, sinDeg, tanDeg } from '../math/trig';
 import { UnitCircleView, WavesView } from '../visualizations/UnitCircle';
 import { prefersReducedMotion } from '../utils/motion';
+import { FN_MODULES, nextStep } from '../functions/data';
 
 function HeroDemo() {
   const [theta, setTheta] = useState(35);
@@ -40,6 +41,30 @@ function HeroDemo() {
   );
 }
 
+/** Acceso a la unidad de funciones con "continuar desde la última lección". */
+function FunctionsCard({ go }: { go: (r: string) => void }) {
+  const { state } = useStore();
+  const next = nextStep(state);
+  const last = state.functions.last;
+  const lessons = FN_MODULES.flatMap((m) => m.lessons);
+  const done = lessons.filter((l) => state.functions.lessons[l.id]?.completed).length;
+  const started = Object.keys(state.functions.lessons).length > 0;
+  return (
+    <section className="flex flex-wrap items-center gap-4 rounded-2xl border border-accent/40 bg-panel p-4 sm:p-5">
+      <span className="num flex h-12 w-14 shrink-0 items-center justify-center rounded-xl border border-accent/50 text-[15px] font-semibold text-accent">f(x)</span>
+      <div className="min-w-0 flex-1">
+        <div className="eyebrow">Unidad nueva · 5 módulos · {lessons.length} lecciones</div>
+        <h2 className="text-[20px] font-semibold leading-tight">Laboratorio de funciones</h2>
+        <p className="text-[14px] text-muted">{started ? `${done}/${lessons.length} lecciones completadas · siguiente: ${next.label}` : 'Plano cartesiano, función lineal, afín y cuadrática: teoría, ejemplos, laboratorio, práctica y evaluaciones.'}</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="primary" onClick={() => go(started && last ? last.route : next.route)}>{started ? 'Continuar' : 'Empezar'} →</Button>
+        <Button variant="ghost" onClick={() => go('funciones')}>Ver la unidad</Button>
+      </div>
+    </section>
+  );
+}
+
 export function Home({ go }: { go: (r: string) => void }) {
   const { state } = useStore();
   const lv = levelInfo(state.stats.xp);
@@ -65,6 +90,8 @@ export function Home({ go }: { go: (r: string) => void }) {
         </div>
         <HeroDemo />
       </section>
+
+      <FunctionsCard go={go} />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Panel><div className="eyebrow">Nivel {lv.index}</div><div className="font-display text-[20px] font-semibold">{lv.name}</div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-panel2"><div className="bar h-full bg-accent" style={{ transform: `scaleX(${lv.progress})` }} /></div><div className="num mt-1 text-[12px] text-muted">{lv.xp} XP{lv.next ? ` · siguiente en ${lv.next}` : ''}</div></Panel>

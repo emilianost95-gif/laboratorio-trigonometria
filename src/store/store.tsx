@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import { MODULES, PRACTICE_GOAL } from '../data/modules';
 import {
   defaultState, loadState, saveState, todayKey,
-  type AppState, type DiagnosticResult, type Note, type ThemePref,
+  type AppState, type DiagnosticResult, type Note, type ThemePref, type FnStage, type FnEvalResult, type FnLessonProgress,
 } from '../services/storage';
 
 type Action =
@@ -18,6 +18,12 @@ type Action =
   | { type: 'noteDelete'; id: string }
   | { type: 'calc'; expr: string; result: string; mode: 'DEG' | 'RAD' }
   | { type: 'calcClear' }
+  | { type: 'fnStage'; lesson: string; stage: FnStage }
+  | { type: 'fnMission'; lesson: string; done: number }
+  | { type: 'fnAttempt'; lesson?: string; topic: string; title: string; correct: boolean; firstTry: boolean; final: boolean; error?: string; level: number; goal?: number }
+  | { type: 'fnEval'; result: FnEvalResult }
+  | { type: 'fnReveal'; lesson?: string; topic: string; title: string }
+  | { type: 'fnLast'; route: string; title: string }
   | { type: 'reset' }
   | { type: 'replace'; state: AppState };
 
@@ -33,8 +39,70 @@ function touchStreak(s: AppState): AppState['streak'] {
 
 const mod = (s: AppState, id: string) => s.modules[id] ?? { visited: false, practiceCorrect: 0, completed: false, labActions: 0 };
 
+const fnLesson = (s: AppState, id: string): FnLessonProgress => s.functions.lessons[id] ?? { stages: {}, correct: 0, attempts: 0, completed: false, missions: 0 };
+const rid = () => Math.random().toString(36).slice(2, 10);
+
 function reducer(s: AppState, a: Action): AppState {
   switch (a.type) {
+    case 'fnStage': {
+      const l = fnLesson(s, a.lesson);
+      if (l.stages[a.stage]) return s;
+      return { ...s, streak: touchStreak(s), functions: { ...s.functions, lessons: { ...s.functions.lessons, [a.lesson]: { ...l, stages: { ...l.stages, [a.stage]: true } } } } };
+    }
+    case 'fnMission': {
+      const l = fnLesson(s, a.lesson);
+      if (a.done <= l.missions) return s;
+      return { ...s, functions: { ...s.functions, lessons: { ...s.functions.lessons, [a.lesson]: { ...l, missions: a.done } } } };
+    }
+    case 'fnAttempt': {
+      const f = s.functions;
+      const t = f.topics[a.topic] ?? { attempts: 0, correct: 0 };
+      let lessons = f.lessons;
+      let bonus = 0;
+      if (a.lesson) {
+        const l = fnLesson(s, a.lesson);
+        const correct = l.correct + (a.correct ? 1 : 0);
+        const completed = l.completed || (!!a.goal && correct >= a.goal);
+        if (completed && !l.completed) bonus = 25;
+        lessons = { ...lessons, [a.lesson]: { ...l, attempts: l.attempts + 1, correct, completed, stages: a.correct ? { ...l.stages, practica: true } : l.stages } };
+      }
+      const gainedXp = a.correct ? a.level * 5 + (a.firstTry ? 5 : 0) : 0;
+      return {
+        ...s,
+        streak: touchStreak(s),
+        stats: {
+          ...s.stats,
+          attempts: s.stats.attempts + 1,
+          correct: s.stats.correct + (a.correct ? 1 : 0),
+          solved: s.stats.solved + (a.correct ? 1 : 0),
+          firstTry: s.stats.firstTry + (a.correct && a.firstTry ? 1 : 0),
+          xp: s.stats.xp + gainedXp + bonus,
+        },
+        functions: {
+          ...f,
+          lessons,
+          topics: { ...f.topics, [a.topic]: { attempts: t.attempts + 1, correct: t.correct + (a.correct ? 1 : 0) } },
+          errors: a.error ? { ...f.errors, [a.error]: (f.errors[a.error] ?? 0) + 1 } : f.errors,
+          history: a.final
+            ? [...f.history, { id: rid(), lesson: a.lesson ?? '', topic: a.topic, title: a.title, correct: a.correct, firstTry: a.firstTry, error: a.error, date: Date.now() }].slice(-150)
+            : f.history,
+        },
+      };
+    }
+    case 'fnEval': {
+      const pct = a.result.total ? a.result.correct / a.result.total : 0;
+      return {
+        ...s,
+        streak: touchStreak(s),
+        stats: { ...s.stats, xp: s.stats.xp + Math.round(pct * 40) },
+        functions: { ...s.functions, evals: [...s.functions.evals, a.result].slice(-40) },
+      };
+    }
+    case 'fnReveal':
+      return { ...s, functions: { ...s.functions, history: [...s.functions.history, { id: rid(), lesson: a.lesson ?? '', topic: a.topic, title: a.title, correct: false, firstTry: false, error: 'Vio la solución', date: Date.now() }].slice(-150) } };
+    case 'fnLast':
+      if (s.functions.last?.route === a.route) return s;
+      return { ...s, functions: { ...s.functions, last: { route: a.route, title: a.title, date: Date.now() } } };
     case 'settings':
       return { ...s, settings: { ...s.settings, ...a.patch } };
     case 'visit': {

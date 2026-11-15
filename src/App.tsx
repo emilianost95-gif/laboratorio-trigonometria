@@ -1,4 +1,4 @@
-import { Component, type ReactNode } from 'react';
+import { Component, lazy, Suspense, type ReactNode } from 'react';
 import { StoreProvider } from './store/store';
 import { Layout } from './components/Layout';
 import { Calculator, FloatingCalculator } from './components/Calculator';
@@ -13,6 +13,9 @@ import { Challenges } from './pages/Challenges';
 import { Notebook } from './pages/Notebook';
 import { Progress } from './pages/Progress';
 import { RichText } from './components/Tex';
+
+// La unidad de funciones se carga aparte: no agrega peso al laboratorio de trigonometría.
+const FunctionsRoutes = lazy(() => import('./functions/FunctionsRoutes'));
 
 class ErrorBoundary extends Component<{ children: ReactNode; resetKey: string }, { error: Error | null }> {
   state = { error: null as Error | null };
@@ -64,6 +67,11 @@ function Router() {
   else if (route === 'cuaderno') page = <Notebook go={go} />;
   else if (route === 'calculadora') page = <CalculatorPage />;
   else if (route === 'progreso') page = <Progress go={go} />;
+  else if (route === 'funciones' || route.startsWith('funciones/')) page = (
+    <Suspense fallback={<div className="rounded-xl border border-line bg-panel p-8 text-center text-muted">Cargando la unidad de funciones…</div>}>
+      <FunctionsRoutes route={route} go={go} />
+    </Suspense>
+  );
   else page = <Home go={go} />;
   return (
     <Layout route={route} go={go}>
