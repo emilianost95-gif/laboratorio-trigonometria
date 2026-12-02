@@ -138,7 +138,10 @@ export function Layout({ route, go, children }: { route: string; go: (r: string)
             </div>
           </div>
         )}
-        <main className="min-w-0 flex-1 px-4 pb-16 pt-5 sm:px-6 lg:px-8">{children}</main>
+        <main className="min-w-0 flex-1 px-4 pb-16 pt-5 sm:px-6 lg:px-8">
+          {children}
+          <footer className="firma-autor mt-12 text-center text-[12px] text-muted">© 2026 Emiliano Santo Tomás</footer>
+        </main>
       </div>
     </div>
   );
